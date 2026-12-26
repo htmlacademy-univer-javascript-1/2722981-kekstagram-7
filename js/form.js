@@ -1,4 +1,6 @@
 import { isEscapeKey } from './util.js';
+import { resetScale } from './scale.js';
+import { resetEffects } from './effects.js';
 
 const MAX_HASHTAGS_COUNT = 5;
 const HASHTAG_PATTERN = /^#[\p{L}\p{N}]{1,19}$/u;
@@ -58,7 +60,11 @@ const closeUploadForm = () => {
   uploadOverlay.classList.add('hidden');
   document.body.classList.remove('modal-open');
   document.removeEventListener('keydown', onDocumentKeydown);
+
   uploadForm.reset();
+  resetScale();
+  resetEffects();
+
   fileInput.value = '';
   pristine.reset();
 };
@@ -76,6 +82,9 @@ const onFileInputChange = () => {
   if (fileInput.files.length === 0) {
     return;
   }
+
+  resetScale();
+  resetEffects();
 
   uploadOverlay.classList.remove('hidden');
   document.body.classList.add('modal-open');
