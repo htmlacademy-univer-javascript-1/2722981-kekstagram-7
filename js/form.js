@@ -10,6 +10,9 @@ const HASHTAG_PATTERN = /^#[\p{L}\p{N}]{1,19}$/u;
 const uploadForm = document.querySelector('.img-upload__form');
 const fileInput = uploadForm.querySelector('.img-upload__input');
 const uploadOverlay = uploadForm.querySelector('.img-upload__overlay');
+const previewImage = uploadForm.querySelector('.img-upload__preview img');
+const effectPreviews = uploadForm.querySelectorAll('.effects__preview');
+const defaultImage = previewImage.getAttribute('src');
 const submitButton = uploadForm.querySelector('.img-upload__submit');
 const hashtagsInput = uploadForm.querySelector('.text__hashtags');
 const descriptionInput = uploadForm.querySelector('.text__description');
@@ -59,6 +62,19 @@ pristine.addValidator(
 );
 
 let uploadController = null;
+let previewUrl = null;
+
+const resetPreview = () => {
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
+
+  previewImage.src = defaultImage;
+  effectPreviews.forEach((preview) => {
+    preview.style.removeProperty('background-image');
+  });
+};
 
 const setSubmitting = (isSubmitting) => {
   submitButton.disabled = isSubmitting;
@@ -78,6 +94,7 @@ const onUploadFormReset = () => {
   document.removeEventListener('keydown', onDocumentKeydown);
 
   fileInput.value = '';
+  resetPreview();
   resetScale();
   resetEffects();
   pristine.reset();
@@ -93,16 +110,40 @@ function onDocumentKeydown(evt) {
 }
 
 const onFileInputChange = () => {
-  if (fileInput.files.length === 0) {
+  const [file] = fileInput.files;
+  if (!file) {
     return;
   }
 
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+  }
+  previewUrl = URL.createObjectURL(file);
+  previewImage.src = previewUrl;
+};
+
+const onPreviewLoad = () => {
+  if (!previewUrl) {
+    return;
+  }
+
+  // Показываем одну и ту же фотографию в редакторе и на кнопках эффектов.
+  effectPreviews.forEach((preview) => {
+    preview.style.backgroundImage = `url("${previewUrl}")`;
+  });
   resetScale();
   resetEffects();
 
   uploadOverlay.classList.remove('hidden');
   document.body.classList.add('modal-open');
   document.addEventListener('keydown', onDocumentKeydown);
+};
+
+const onPreviewError = () => {
+  if (previewUrl) {
+    uploadForm.reset();
+    showMessage('error');
+  }
 };
 
 const onUploadFormSubmit = async (evt) => {
@@ -137,5 +178,7 @@ const onUploadFormSubmit = async (evt) => {
 };
 
 fileInput.addEventListener('change', onFileInputChange);
+previewImage.addEventListener('load', onPreviewLoad);
+previewImage.addEventListener('error', onPreviewError);
 uploadForm.addEventListener('reset', onUploadFormReset);
 uploadForm.addEventListener('submit', onUploadFormSubmit);
