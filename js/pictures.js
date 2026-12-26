@@ -28,6 +28,8 @@ const renderThumbnails = (photos, onThumbnailClick) => {
     fragment.append(createThumbnail(photo, onThumbnailClick));
   });
 
+  // Удаляем только старые миниатюры, оставляя форму загрузки на месте.
+  picturesContainer.querySelectorAll('.picture').forEach((picture) => picture.remove());
   picturesContainer.append(fragment);
 };
 

@@ -11,4 +11,14 @@ const getRandomArrayElement = (elements) => elements[getRandomInteger(0, element
 
 const isEscapeKey = (evt) => evt.key === 'Escape';
 
-export { getRandomInteger, getRandomArrayElement, isEscapeKey };
+// При повторном вызове отсчёт задержки начинается заново.
+const debounce = (callback, timeoutDelay = 500) => {
+  let timeoutId;
+
+  return (...args) => {
+    clearTimeout(timeoutId);
+    timeoutId = setTimeout(() => callback(...args), timeoutDelay);
+  };
+};
+
+export { getRandomInteger, getRandomArrayElement, isEscapeKey, debounce };
