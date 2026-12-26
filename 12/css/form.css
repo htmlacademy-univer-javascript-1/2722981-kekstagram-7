@@ -1,0 +1,30 @@
+.img-upload__error {
+  margin: 6px 0 12px;
+  color: #ffb3b3;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.img-upload__field-wrapper--invalid .text__hashtags,
+.img-upload__field-wrapper--invalid .text__description {
+  outline: 2px solid #ff6b6b;
+}
+
+.error,
+.success {
+  z-index: 3;
+}
+
+.data-error {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  padding: 16px;
+  background-color: #a32020;
+  color: #ffffff;
+  text-align: center;
+  pointer-events: none;
+}
