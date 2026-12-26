@@ -2,6 +2,21 @@ import { isEscapeKey } from './util.js';
 
 const ERROR_SHOW_TIME = 5000;
 
+const main = document.querySelector('main');
+
+const createMessage = (type) => {
+  const message = document.querySelector(`#${type}`).content.firstElementChild.cloneNode(true);
+  const button = message.querySelector('button');
+  message.setAttribute('role', 'alertdialog');
+  message.setAttribute('aria-label', message.querySelector('h2').textContent);
+  return { message, button };
+};
+
+const messages = {
+  success: createMessage('success'),
+  error: createMessage('error')
+};
+
 const showLoadError = () => {
   const alert = document.createElement('div');
   alert.className = 'data-error';
@@ -11,37 +26,38 @@ const showLoadError = () => {
   setTimeout(() => alert.remove(), ERROR_SHOW_TIME);
 };
 
-const showMessage = (type) => {
-  const message = document.querySelector(`#${type}`).content.firstElementChild.cloneNode(true);
-  const button = message.querySelector('button');
-  const previousFocus = document.activeElement;
-  const main = document.querySelector('main');
-
-  const closeMessage = () => {
-    message.remove();
-    main.inert = false;
-    document.removeEventListener('keydown', onMessageKeydown, true);
-    previousFocus.focus();
-  };
-
-  function onMessageKeydown(evt) {
+const bindMessageEvents = ({ message, button }, onClose, signal) => {
+  const onMessageKeydown = (evt) => {
     if (isEscapeKey(evt)) {
       evt.preventDefault();
       evt.stopPropagation();
-      closeMessage();
-    }
-  }
-
-  const onMessageClick = (evt) => {
-    if (evt.target === message || evt.target === button) {
-      closeMessage();
+      onClose();
     }
   };
 
-  message.setAttribute('role', 'alertdialog');
-  message.setAttribute('aria-label', message.querySelector('h2').textContent);
-  message.addEventListener('click', onMessageClick);
-  document.addEventListener('keydown', onMessageKeydown, true);
+  const onMessageClick = (evt) => {
+    if (evt.target === message || evt.target === button) {
+      onClose();
+    }
+  };
+
+  message.addEventListener('click', onMessageClick, { signal });
+  document.addEventListener('keydown', onMessageKeydown, { capture: true, signal });
+};
+
+const showMessage = (type) => {
+  const { message, button } = messages[type];
+  const previousFocus = document.activeElement;
+  const messageController = new AbortController();
+
+  const onClose = () => {
+    message.remove();
+    main.inert = false;
+    messageController.abort();
+    previousFocus.focus();
+  };
+
+  bindMessageEvents(messages[type], onClose, messageController.signal);
   main.inert = true;
   document.body.append(message);
   button.focus();

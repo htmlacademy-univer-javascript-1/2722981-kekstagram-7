@@ -1,3 +1,5 @@
+const DEBOUNCE_DELAY = 500;
+
 // Функция получения случайного целого числа
 const getRandomInteger = (min, max) => {
   const lower = Math.ceil(Math.min(min, max));
@@ -12,7 +14,7 @@ const getRandomArrayElement = (elements) => elements[getRandomInteger(0, element
 const isEscapeKey = (evt) => evt.key === 'Escape';
 
 // При повторном вызове отсчёт задержки начинается заново.
-const debounce = (callback, timeoutDelay = 500) => {
+const debounce = (callback, timeoutDelay = DEBOUNCE_DELAY) => {
   let timeoutId;
 
   return (...args) => {

@@ -1,6 +1,7 @@
 import { isEscapeKey } from './util.js';
 
 const COMMENTS_STEP = 5;
+const AVATAR_SIZE = 35;
 
 const bigPicture = document.querySelector('.big-picture');
 const bigPictureImage = bigPicture.querySelector('.big-picture__img img');
@@ -14,6 +15,7 @@ const closeButton = bigPicture.querySelector('#picture-cancel');
 
 let currentComments = [];
 let shownCommentsCount = 0;
+let pictureController = null;
 
 // Создание одного комментария по разметке из задания
 const createComment = ({ avatar, name, message }) => {
@@ -24,8 +26,8 @@ const createComment = ({ avatar, name, message }) => {
   picture.classList.add('social__picture');
   picture.src = avatar;
   picture.alt = name;
-  picture.width = 35;
-  picture.height = 35;
+  picture.width = AVATAR_SIZE;
+  picture.height = AVATAR_SIZE;
 
   const text = document.createElement('p');
   text.classList.add('social__text');
@@ -56,46 +58,57 @@ const renderComments = () => {
 const closeBigPicture = () => {
   bigPicture.classList.add('hidden');
   document.body.classList.remove('modal-open');
-  document.removeEventListener('keydown', onDocumentKeydown);
+  pictureController.abort();
+  pictureController = null;
   currentComments = [];
   shownCommentsCount = 0;
 };
 
-function onDocumentKeydown(evt) {
+const onDocumentKeydown = (evt) => {
   if (isEscapeKey(evt)) {
     evt.preventDefault();
     closeBigPicture();
   }
-}
-
-// Открытие окна с данными конкретной фотографии
-const openBigPicture = ({ url, description, likes, comments }) => {
-  bigPictureImage.src = url;
-  bigPictureImage.alt = description;
-  likesCount.textContent = likes;
-  commentsCount.textContent = comments.length;
-  caption.textContent = description;
-  currentComments = comments;
-  shownCommentsCount = 0;
-  commentsList.innerHTML = '';
-
-  commentCounter.classList.remove('hidden');
-  renderComments();
-
-  bigPicture.classList.remove('hidden');
-  document.body.classList.add('modal-open');
-  document.addEventListener('keydown', onDocumentKeydown);
 };
 
 const onCloseButtonClick = () => {
   closeBigPicture();
 };
 
+const renderPicture = ({ url, description, likes }) => {
+  bigPictureImage.src = url;
+  bigPictureImage.alt = description;
+  likesCount.textContent = likes;
+  caption.textContent = description;
+};
+
+const initComments = (comments) => {
+  commentsCount.textContent = comments.length;
+  currentComments = comments;
+  shownCommentsCount = 0;
+  commentsList.innerHTML = '';
+
+  commentCounter.classList.remove('hidden');
+  renderComments();
+};
+
+const openBigPicture = (photo) => {
+  renderPicture(photo);
+  initComments(photo.comments);
+
+  bigPicture.classList.remove('hidden');
+  document.body.classList.add('modal-open');
+  if (!pictureController) {
+    pictureController = new AbortController();
+    document.addEventListener('keydown', onDocumentKeydown, { signal: pictureController.signal });
+    closeButton.addEventListener('click', onCloseButtonClick, { signal: pictureController.signal });
+  }
+};
+
 const onCommentsLoaderClick = () => {
   renderComments();
 };
 
-closeButton.addEventListener('click', onCloseButtonClick);
 commentsLoader.addEventListener('click', onCommentsLoaderClick);
 
 export { openBigPicture };

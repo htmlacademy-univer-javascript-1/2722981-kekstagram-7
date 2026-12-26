@@ -8,32 +8,36 @@ const buttons = filters.querySelectorAll('.img-filters__button');
 
 const getRandomPhotos = (photos) => {
   const availablePhotos = photos.slice();
-  const randomPhotos = [];
+  const count = Math.min(RANDOM_PHOTOS_COUNT, availablePhotos.length);
 
   // Убираем выбранное фото из копии списка, чтобы оно не попалось дважды.
-  while (randomPhotos.length < RANDOM_PHOTOS_COUNT && availablePhotos.length > 0) {
+  return Array.from({ length: count }, () => {
     const index = getRandomInteger(0, availablePhotos.length - 1);
     const [photo] = availablePhotos.splice(index, 1);
-    randomPhotos.push(photo);
-  }
-
-  return randomPhotos;
+    return photo;
+  });
 };
 
-const getFilteredPhotos = (photos, filterId) => {
-  switch (filterId) {
-    case 'filter-random':
-      return getRandomPhotos(photos);
-    case 'filter-discussed':
-      return photos.slice().sort((a, b) => b.comments.length - a.comments.length);
-    default:
-      return photos;
-  }
+const createPhotoFilter = (photos) => {
+  // Сортируем копию один раз, сохраняя порядок фотографий с сервера.
+  const discussedPhotos = photos.slice().sort((a, b) => b.comments.length - a.comments.length);
+
+  return (filterId) => {
+    switch (filterId) {
+      case 'filter-random':
+        return getRandomPhotos(photos);
+      case 'filter-discussed':
+        return discussedPhotos;
+      default:
+        return photos;
+    }
+  };
 };
 
 const initFilters = (photos, renderPhotos) => {
+  const getFilteredPhotos = createPhotoFilter(photos);
   const updatePhotos = debounce((filterId) => {
-    renderPhotos(getFilteredPhotos(photos, filterId));
+    renderPhotos(getFilteredPhotos(filterId));
   });
 
   const onFilterClick = (evt) => {

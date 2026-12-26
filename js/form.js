@@ -1,21 +1,25 @@
 import { isEscapeKey } from './util.js';
-import { resetScale } from './scale.js';
-import { resetEffects } from './effects.js';
+import { initScale } from './scale.js';
+import { initEffects } from './effects.js';
 import { sendPhoto } from './api.js';
 import { showMessage } from './messages.js';
 
 const MAX_HASHTAGS_COUNT = 5;
-const HASHTAG_PATTERN = /^#[\p{L}\p{N}]{1,19}$/u;
+const MAX_HASHTAG_BODY_LENGTH = 19;
+const HASHTAG_PATTERN = new RegExp(String.raw`^#[\p{L}\p{N}]{1,${MAX_HASHTAG_BODY_LENGTH}}$`, 'u');
 
 const uploadForm = document.querySelector('.img-upload__form');
+const previewImage = uploadForm.querySelector('.img-upload__preview img');
 const fileInput = uploadForm.querySelector('.img-upload__input');
 const uploadOverlay = uploadForm.querySelector('.img-upload__overlay');
-const previewImage = uploadForm.querySelector('.img-upload__preview img');
 const effectPreviews = uploadForm.querySelectorAll('.effects__preview');
 const defaultImage = previewImage.getAttribute('src');
 const submitButton = uploadForm.querySelector('.img-upload__submit');
 const hashtagsInput = uploadForm.querySelector('.text__hashtags');
 const descriptionInput = uploadForm.querySelector('.text__description');
+
+const resetScale = initScale(previewImage);
+const resetEffects = initEffects(previewImage);
 
 const pristine = new Pristine(uploadForm, {
   classTo: 'img-upload__field-wrapper',
@@ -26,54 +30,50 @@ const pristine = new Pristine(uploadForm, {
   errorTextClass: 'img-upload__error'
 });
 
-const getHashtags = (value) => value.trim().split(/\s+/).filter(Boolean);
+const getHashtagsError = (value) => {
+  const hashtags = value.match(/\S+/g) || [];
 
-const validateHashtagsFormat = (value) => getHashtags(value).every((tag) => HASHTAG_PATTERN.test(tag));
+  if (hashtags.some((hashtag) => !HASHTAG_PATTERN.test(hashtag))) {
+    return `Хэштег должен начинаться с # и содержать от 1 до ${MAX_HASHTAG_BODY_LENGTH} букв или цифр после решётки`;
+  }
 
-const validateHashtagsCount = (value) => getHashtags(value).length <= MAX_HASHTAGS_COUNT;
+  if (hashtags.length > MAX_HASHTAGS_COUNT) {
+    return `Можно указать не более ${MAX_HASHTAGS_COUNT} хэштегов`;
+  }
 
-const validateHashtagsUnique = (value) => {
-  const hashtags = getHashtags(value.toLowerCase());
-  return new Set(hashtags).size === hashtags.length;
+  const uniqueHashtags = new Set(hashtags.map((hashtag) => hashtag.toLowerCase()));
+  if (uniqueHashtags.size !== hashtags.length) {
+    return 'Хэштеги не должны повторяться';
+  }
+
+  return '';
 };
 
-pristine.addValidator(
-  hashtagsInput,
-  validateHashtagsFormat,
-  'Хэштег должен начинаться с # и содержать от 1 до 19 букв или цифр после решётки',
-  3,
-  true
-);
+let hashtagsError = '';
 
-pristine.addValidator(
-  hashtagsInput,
-  validateHashtagsCount,
-  'Можно указать не более 5 хэштегов',
-  2,
-  true
-);
+const validateHashtags = (value) => {
+  hashtagsError = getHashtagsError(value);
+  return !hashtagsError;
+};
 
-pristine.addValidator(
-  hashtagsInput,
-  validateHashtagsUnique,
-  'Хэштеги не должны повторяться',
-  1,
-  true
-);
+pristine.addValidator(hashtagsInput, validateHashtags, () => hashtagsError);
 
 let uploadController = null;
 let previewUrl = null;
 
-const resetPreview = () => {
+const updatePreview = (file = null) => {
   if (previewUrl) {
     URL.revokeObjectURL(previewUrl);
-    previewUrl = null;
   }
 
-  previewImage.src = defaultImage;
+  previewUrl = file ? URL.createObjectURL(file) : null;
+  previewImage.src = previewUrl || defaultImage;
+  const backgroundImage = previewUrl ? `url("${previewUrl}")` : '';
   effectPreviews.forEach((preview) => {
-    preview.style.removeProperty('background-image');
+    preview.style.backgroundImage = backgroundImage;
   });
+  resetScale();
+  resetEffects();
 };
 
 const setSubmitting = (isSubmitting) => {
@@ -81,33 +81,35 @@ const setSubmitting = (isSubmitting) => {
   submitButton.textContent = isSubmitting ? 'Публикую...' : 'Опубликовать';
 };
 
-// Крестик в разметке имеет type="reset". Escape и успешная отправка
-// вызывают тот же обработчик через uploadForm.reset().
-const onUploadFormReset = () => {
-  if (uploadController) {
-    uploadController.abort();
-    uploadController = null;
-  }
+const finishUpload = () => {
+  uploadController = null;
   setSubmitting(false);
-  uploadOverlay.classList.add('hidden');
-  document.body.classList.remove('modal-open');
-  document.removeEventListener('keydown', onDocumentKeydown);
-
-  fileInput.value = '';
-  resetPreview();
-  resetScale();
-  resetEffects();
-  pristine.reset();
 };
 
-function onDocumentKeydown(evt) {
+const onDocumentKeydown = (evt) => {
   const isTextFieldFocused = document.activeElement === hashtagsInput || document.activeElement === descriptionInput;
 
   if (isEscapeKey(evt) && !isTextFieldFocused) {
     evt.preventDefault();
     uploadForm.reset();
   }
-}
+};
+
+// Крестик в разметке имеет type="reset". Escape и успешная отправка
+// вызывают тот же обработчик через uploadForm.reset().
+const onUploadFormReset = () => {
+  if (uploadController) {
+    uploadController.abort();
+    finishUpload();
+  }
+  uploadOverlay.classList.add('hidden');
+  document.body.classList.remove('modal-open');
+  document.removeEventListener('keydown', onDocumentKeydown);
+
+  fileInput.value = '';
+  updatePreview();
+  pristine.reset();
+};
 
 const onFileInputChange = () => {
   const [file] = fileInput.files;
@@ -115,25 +117,7 @@ const onFileInputChange = () => {
     return;
   }
 
-  if (previewUrl) {
-    URL.revokeObjectURL(previewUrl);
-  }
-  previewUrl = URL.createObjectURL(file);
-  previewImage.src = previewUrl;
-};
-
-const onPreviewLoad = () => {
-  if (!previewUrl) {
-    return;
-  }
-
-  // Показываем одну и ту же фотографию в редакторе и на кнопках эффектов.
-  effectPreviews.forEach((preview) => {
-    preview.style.backgroundImage = `url("${previewUrl}")`;
-  });
-  resetScale();
-  resetEffects();
-
+  updatePreview(file);
   uploadOverlay.classList.remove('hidden');
   document.body.classList.add('modal-open');
   document.addEventListener('keydown', onDocumentKeydown);
@@ -146,17 +130,7 @@ const onPreviewError = () => {
   }
 };
 
-const onUploadFormSubmit = async (evt) => {
-  evt.preventDefault();
-
-  if (uploadController || !pristine.validate([hashtagsInput, descriptionInput]) || !uploadForm.reportValidity()) {
-    return;
-  }
-
-  const controller = new AbortController();
-  uploadController = controller;
-  setSubmitting(true);
-
+const submitPhoto = async (controller) => {
   try {
     await sendPhoto(new FormData(uploadForm), controller.signal);
   } catch (error) {
@@ -165,9 +139,9 @@ const onUploadFormSubmit = async (evt) => {
     }
     return;
   } finally {
+    // После отмены пользователь мог начать новую загрузку.
     if (uploadController === controller) {
-      uploadController = null;
-      setSubmitting(false);
+      finishUpload();
     }
   }
 
@@ -177,8 +151,20 @@ const onUploadFormSubmit = async (evt) => {
   }
 };
 
+const onUploadFormSubmit = async (evt) => {
+  evt.preventDefault();
+
+  if (uploadController || !pristine.validate([hashtagsInput, descriptionInput]) || !uploadForm.reportValidity()) {
+    return;
+  }
+
+  pristine.reset();
+  uploadController = new AbortController();
+  setSubmitting(true);
+  await submitPhoto(uploadController);
+};
+
 fileInput.addEventListener('change', onFileInputChange);
-previewImage.addEventListener('load', onPreviewLoad);
 previewImage.addEventListener('error', onPreviewError);
 uploadForm.addEventListener('reset', onUploadFormReset);
 uploadForm.addEventListener('submit', onUploadFormSubmit);
