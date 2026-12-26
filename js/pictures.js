@@ -1,7 +1,12 @@
 const picturesContainer = document.querySelector('.pictures');
 const pictureTemplate = document.querySelector('#picture').content.querySelector('.picture');
 
-// Создание одной миниатюры по данным фотографии
+// Отдельный контейнер для миниатюр сохраняет сетку галереи
+const thumbnailsContainer = document.createElement('div');
+thumbnailsContainer.style.display = 'contents';
+picturesContainer.append(thumbnailsContainer);
+
+// Создание одной миниатюры
 const createThumbnail = (photo, onThumbnailClick) => {
   const { url, description, likes, comments } = photo;
   const thumbnail = pictureTemplate.cloneNode(true);
@@ -9,6 +14,7 @@ const createThumbnail = (photo, onThumbnailClick) => {
 
   image.src = url;
   image.alt = description;
+
   thumbnail.querySelector('.picture__likes').textContent = likes;
   thumbnail.querySelector('.picture__comments').textContent = comments.length;
 
@@ -20,7 +26,7 @@ const createThumbnail = (photo, onThumbnailClick) => {
   return thumbnail;
 };
 
-// Отрисовка всех миниатюр в блок .pictures через DocumentFragment
+// Отрисовка миниатюр через DocumentFragment
 const renderThumbnails = (photos, onThumbnailClick) => {
   const fragment = document.createDocumentFragment();
 
@@ -28,9 +34,7 @@ const renderThumbnails = (photos, onThumbnailClick) => {
     fragment.append(createThumbnail(photo, onThumbnailClick));
   });
 
-  // Удаляем только старые миниатюры, оставляя форму загрузки на месте.
-  picturesContainer.querySelectorAll('.picture').forEach((picture) => picture.remove());
-  picturesContainer.append(fragment);
+  thumbnailsContainer.replaceChildren(fragment);
 };
 
 export { renderThumbnails };
