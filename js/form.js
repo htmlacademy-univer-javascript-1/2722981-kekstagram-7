@@ -1,6 +1,8 @@
 import { isEscapeKey } from './util.js';
 import { resetScale } from './scale.js';
 import { resetEffects } from './effects.js';
+import { sendPhoto } from './api.js';
+import { showMessage } from './messages.js';
 
 const MAX_HASHTAGS_COUNT = 5;
 const HASHTAG_PATTERN = /^#[\p{L}\p{N}]{1,19}$/u;
@@ -8,7 +10,7 @@ const HASHTAG_PATTERN = /^#[\p{L}\p{N}]{1,19}$/u;
 const uploadForm = document.querySelector('.img-upload__form');
 const fileInput = uploadForm.querySelector('.img-upload__input');
 const uploadOverlay = uploadForm.querySelector('.img-upload__overlay');
-const cancelButton = uploadForm.querySelector('.img-upload__cancel');
+const submitButton = uploadForm.querySelector('.img-upload__submit');
 const hashtagsInput = uploadForm.querySelector('.text__hashtags');
 const descriptionInput = uploadForm.querySelector('.text__description');
 
@@ -56,16 +58,28 @@ pristine.addValidator(
   true
 );
 
-const closeUploadForm = () => {
+let uploadController = null;
+
+const setSubmitting = (isSubmitting) => {
+  submitButton.disabled = isSubmitting;
+  submitButton.textContent = isSubmitting ? 'Публикую...' : 'Опубликовать';
+};
+
+// Крестик в разметке имеет type="reset". Escape и успешная отправка
+// вызывают тот же обработчик через uploadForm.reset().
+const onUploadFormReset = () => {
+  if (uploadController) {
+    uploadController.abort();
+    uploadController = null;
+  }
+  setSubmitting(false);
   uploadOverlay.classList.add('hidden');
   document.body.classList.remove('modal-open');
   document.removeEventListener('keydown', onDocumentKeydown);
 
-  uploadForm.reset();
+  fileInput.value = '';
   resetScale();
   resetEffects();
-
-  fileInput.value = '';
   pristine.reset();
 };
 
@@ -74,7 +88,7 @@ function onDocumentKeydown(evt) {
 
   if (isEscapeKey(evt) && !isTextFieldFocused) {
     evt.preventDefault();
-    closeUploadForm();
+    uploadForm.reset();
   }
 }
 
@@ -91,19 +105,37 @@ const onFileInputChange = () => {
   document.addEventListener('keydown', onDocumentKeydown);
 };
 
-const onUploadCancelClick = (evt) => {
+const onUploadFormSubmit = async (evt) => {
   evt.preventDefault();
-  closeUploadForm();
-};
 
-const onUploadFormSubmit = (evt) => {
-  const isValid = pristine.validate([hashtagsInput, descriptionInput]);
+  if (uploadController || !pristine.validate([hashtagsInput, descriptionInput]) || !uploadForm.reportValidity()) {
+    return;
+  }
 
-  if (!isValid || !uploadForm.reportValidity()) {
-    evt.preventDefault();
+  const controller = new AbortController();
+  uploadController = controller;
+  setSubmitting(true);
+
+  try {
+    await sendPhoto(new FormData(uploadForm), controller.signal);
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      showMessage('error');
+    }
+    return;
+  } finally {
+    if (uploadController === controller) {
+      uploadController = null;
+      setSubmitting(false);
+    }
+  }
+
+  if (!controller.signal.aborted) {
+    uploadForm.reset();
+    showMessage('success');
   }
 };
 
 fileInput.addEventListener('change', onFileInputChange);
-cancelButton.addEventListener('click', onUploadCancelClick);
+uploadForm.addEventListener('reset', onUploadFormReset);
 uploadForm.addEventListener('submit', onUploadFormSubmit);
