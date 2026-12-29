@@ -8,9 +8,6 @@ const getRandomInteger = (min, max) => {
   return Math.floor(result);
 };
 
-// Функция получения случайного элемента из массива
-const getRandomArrayElement = (elements) => elements[getRandomInteger(0, elements.length - 1)];
-
 const isEscapeKey = (evt) => evt.key === 'Escape';
 
 // При повторном вызове отсчёт задержки начинается заново.
@@ -23,4 +20,4 @@ const debounce = (callback, timeoutDelay = DEBOUNCE_DELAY) => {
   };
 };
 
-export { getRandomInteger, getRandomArrayElement, isEscapeKey, debounce };
+export { getRandomInteger, isEscapeKey, debounce };

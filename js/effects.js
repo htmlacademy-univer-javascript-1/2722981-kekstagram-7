@@ -1,22 +1,30 @@
 const DEFAULT_EFFECT = 'none';
 
-const createEffect = ({ filter = '', unit = '', min, max, step }) => ({
-  filter,
-  unit,
-  sliderOptions: {
-    range: { min, max },
-    start: max,
-    step
-  }
-});
+const DEFAULT_SLIDER_OPTIONS = {
+  range: { min: 0, max: 1 },
+  start: 1,
+  step: 0.1
+};
 
 const EFFECTS = {
-  none: createEffect({ min: 0, max: 1, step: 0.1 }),
-  chrome: createEffect({ filter: 'grayscale', min: 0, max: 1, step: 0.1 }),
-  sepia: createEffect({ filter: 'sepia', min: 0, max: 1, step: 0.1 }),
-  marvin: createEffect({ filter: 'invert', min: 0, max: 100, step: 1, unit: '%' }),
-  phobos: createEffect({ filter: 'blur', min: 0, max: 3, step: 0.1, unit: 'px' }),
-  heat: createEffect({ filter: 'brightness', min: 1, max: 3, step: 0.1 })
+  none: { filter: '', unit: '', sliderOptions: DEFAULT_SLIDER_OPTIONS },
+  chrome: { filter: 'grayscale', unit: '', sliderOptions: DEFAULT_SLIDER_OPTIONS },
+  sepia: { filter: 'sepia', unit: '', sliderOptions: DEFAULT_SLIDER_OPTIONS },
+  marvin: {
+    filter: 'invert',
+    unit: '%',
+    sliderOptions: { range: { min: 0, max: 100 }, start: 100, step: 1 }
+  },
+  phobos: {
+    filter: 'blur',
+    unit: 'px',
+    sliderOptions: { range: { min: 0, max: 3 }, start: 3, step: 0.1 }
+  },
+  heat: {
+    filter: 'brightness',
+    unit: '',
+    sliderOptions: { range: { min: 1, max: 3 }, start: 3, step: 0.1 }
+  }
 };
 
 const effectsList = document.querySelector('.effects__list');
